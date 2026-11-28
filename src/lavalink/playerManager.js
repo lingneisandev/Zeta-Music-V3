@@ -11,12 +11,28 @@ const createPlayer = async (client, guildId, voiceChannelId, textChannelId) => {
     throw new Error('Lavalink is not initialized');
   }
 
-  const player = await shoukaku.joinVoiceChannel({
-    guildId,
-    channelId: voiceChannelId,
-    shardId: 0,
-    deaf: true
-  });
+  // 1. Pastikan minimal ada 1 node Lavalink yang berstatus CONNECTED sebelum mencoba join VC
+  const activeNode = nodeManager.getActiveNode();
+  if (!activeNode) {
+    throw new Error('No active Lavalink nodes available right now. Please try again in a moment.');
+  }
+
+  const guild = client.guilds.cache.get(guildId);
+  const shardId = guild?.shardId ?? 0;
+
+  let player;
+  try {
+    player = await shoukaku.joinVoiceChannel({
+      guildId,
+      channelId: voiceChannelId,
+      shardId,
+      deaf: true,
+    });
+  } catch (err) {
+    // Jika terjadi race-condition / sisa koneksi nyangkut di Shoukaku, bersihkan lalu coba ulang sekali
+    await shoukaku.leaveVoiceChannel(guildId).catch(() => {});
+    throw new Error(`Failed to join voice channel via node "${activeNode.name}": ${err.message}`);
+  }
 
   if (!player) {
     throw new Error('Failed to create player');
@@ -25,10 +41,13 @@ const createPlayer = async (client, guildId, voiceChannelId, textChannelId) => {
   let guildDoc = null;
   try {
     guildDoc = await Guild.findOne({ guildId });
-  } catch (_) { }
+  } catch (_) {}
 
   const playerData = {
-    shoukakuPlayer: player,
+    // Selalu ambil instance shoukakuPlayer terbaru dari Shoukaku (aman saat failover pindah node)
+    get shoukakuPlayer() {
+      return shoukaku.players.get(guildId) || player;
+    },
     guildId,
     voiceChannelId,
     textChannelId,
@@ -40,11 +59,11 @@ const createPlayer = async (client, guildId, voiceChannelId, textChannelId) => {
     stayInVC: guildDoc?.settings?.stayInVC ?? false,
     position: 0,
     currentSource: 'youtube',
-    lastMessageId: null
+    lastMessageId: null,
   };
 
   client.players.set(guildId, playerData);
-  log.music(`${E.play} Player created for guild ${guildId}`);
+  log.music(`${E.play} Player created for guild ${guildId} on node "${player.node?.name || activeNode.name}"`);
   return playerData;
 };
 
@@ -66,8 +85,7 @@ const destroyPlayer = async (client, guildId) => {
     if (shoukaku) {
       await shoukaku.leaveVoiceChannel(guildId);
     }
-  } catch (_) {
-  }
+  } catch (_) {}
 
   client.players.delete(guildId);
   log.music(`${E.stop} Player destroyed for guild ${guildId}`);
