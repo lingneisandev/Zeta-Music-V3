@@ -1,10 +1,12 @@
 {
-  "name": "titan-music-bot",
-  "version": "2.0.0",
+  "name": "zeta-music-v3.5",
+  "version": "3.5.2",
   "description": "Production-grade Discord Music Bot powered by Lavalink",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
+    "start:256": "node --max-old-space-size=180 --optimize-for-size src/index.js",
+    "start:512": "node --max-old-space-size=380 src/index.js",
     "dev": "node --watch src/index.js"
   },
   "dependencies": {
@@ -22,6 +24,6 @@
     "winston": "^3.11.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   }
 }
