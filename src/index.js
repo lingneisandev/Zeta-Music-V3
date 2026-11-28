@@ -1,6 +1,14 @@
 'use strict';
 
-const { Client, Collection, GatewayIntentBits, Partials, Events } = require('discord.js');
+const {
+  Client,
+  Collection,
+  GatewayIntentBits,
+  Partials,
+  Events,
+  REST,
+  Routes,
+} = require('discord.js');
 const mongoose = require('mongoose');
 const config = require('./config');
 const E = {
@@ -25,7 +33,7 @@ const E = {
   uptime: '⏱',
   handler: '🔧',
 };
-const { log, printLine, sleep, animateBar, C } = require('./utils/logger');
+const { log, printLine, animateBar, C } = require('./utils/logger');
 const { loadCommands } = require('./handlers/commandHandler');
 const { loadEvents } = require('./handlers/eventHandler');
 const nodeManager = require('./lavalink/nodeManager');
@@ -35,11 +43,11 @@ const devLogger = require('./utils/devLogger');
 const printBanner = () => {
   printLine(E.line, 56, C.blue);
   console.log(`${C.blue}${E.line}${C.reset}                                                      ${C.blue}${E.line}${C.reset}`);
-  console.log(`${C.blue}${E.line}${C.reset}        ${C.cyan}${C.bold}ZETA PLAYER V3${C.reset}                 ${C.blue}${E.line}${C.reset}`);
+  console.log(`${C.blue}${E.line}${C.reset}        ${C.cyan}${C.bold}ZETA PLAYER V3${C.reset}                 ${C.blue}${E.line}${E.reset}`);
   console.log(`${C.blue}${E.line}${C.reset}                                                      ${C.blue}${E.line}${C.reset}`);
   console.log(`${C.blue}${E.line}${C.reset}  ${E.arrow} ${C.cyan}Version${C.reset}   ${E.dot} ${C.white}2.2.0${C.reset}                            ${C.blue}${E.line}${C.reset}`);
   console.log(`${C.blue}${E.line}${C.reset}  ${E.arrow} ${C.cyan}Engine${C.reset}    ${E.dot} ${C.white}Discord.js v14 (Latest)${C.reset}           ${C.blue}${E.line}${C.reset}`);
-  console.log(`${C.blue}${E.line}${C.reset}  ${E.arrow} ${C.cyan}Developer${C.reset} ${E.dot} ${C.white}Titan X Dev${C.reset}                      ${C.blue}${E.line}${C.reset}`);
+  console.log(`${C.blue}${E.line}${C.reset}  ${E.arrow} ${C.cyan}Developer${C.reset} ${E.dot} ${C.white}Lingneisandevz${C.reset}                      ${C.blue}${E.line}${C.reset}`);
   console.log(`${C.blue}${E.line}${C.reset}                                                      ${C.blue}${E.line}${C.reset}`);
   printLine(E.line, 56, C.blue);
   console.log('');
@@ -65,16 +73,16 @@ const client = new Client({
     GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.GuildPresences,
-    GatewayIntentBits.GuildModeration
+    GatewayIntentBits.GuildModeration,
   ],
   partials: [
     Partials.Channel,
     Partials.Message,
     Partials.GuildMember,
     Partials.User,
-    Partials.Reaction
+    Partials.Reaction,
   ],
-  allowedMentions: { parse: ['users', 'roles'], repliedUser: false }
+  allowedMentions: { parse: ['users', 'roles'], repliedUser: false },
 });
 
 client.commands = new Collection();
@@ -89,13 +97,13 @@ antiCrash.init(client);
 process.on('unhandledRejection', (reason) => {
   const err = reason instanceof Error ? reason : new Error(String(reason));
   log.crash(`Unhandled Rejection: ${err.message}`);
-  devLogger.sendCrash(err).catch(() => { });
+  devLogger.sendCrash(err).catch(() => {});
 });
 
 process.on('uncaughtException', (err) => {
   log.crash(`Uncaught Exception: ${err.message}`);
   log.crash(err.stack || 'No stack trace');
-  devLogger.sendCrash(err).catch(() => { });
+  devLogger.sendCrash(err).catch(() => {});
   setTimeout(() => process.exit(1), 1000);
 });
 
@@ -103,6 +111,54 @@ process.on('SIGINT', () => {
   log.warn(`${E.shutdown} SIGINT received, shutting down gracefully...`);
   client.destroy();
   process.exit(0);
+});
+
+// Auto-Sync Slash Commands ke API Discord (berjalan 1x saat bot benar-benar online)
+const syncSlashCommands = async (readyClient) => {
+  try {
+    const slashCommands = [];
+    const seen = new Set();
+
+    client.commands.forEach((cmd) => {
+      if (!cmd) return;
+      // Mendukung format SlashCommandBuilder (.data.toJSON()) maupun object JSON biasa (.data / .slashData)
+      const rawData = cmd.data || cmd.slashData;
+      if (!rawData) return;
+
+      const json = typeof rawData.toJSON === 'function' ? rawData.toJSON() : rawData;
+      if (json && json.name && !seen.has(json.name)) {
+        seen.add(json.name);
+        slashCommands.push(json);
+      }
+    });
+
+    if (slashCommands.length === 0) {
+      log.warn(`${E.warn} No slash command builders found to sync`);
+      return;
+    }
+
+    const rest = new REST({ version: '10' }).setToken(config.token);
+    await rest.put(Routes.applicationCommands(readyClient.user.id), {
+      body: slashCommands,
+    });
+    log.ready(`${E.check} Synced ${slashCommands.length} slash commands globally`);
+  } catch (err) {
+    log.crash(`Slash Command Sync Failed: ${err.message}`);
+  }
+};
+
+client.once(Events.ClientReady, async (readyClient) => {
+  await syncSlashCommands(readyClient);
+
+  printLine(E.line, 56, C.green);
+  log.ready(`${E.online}  ONLINE    ${E.arrow} ${readyClient.user.tag}`);
+  log.ready(`${E.guilds}  GUILDS    ${E.arrow} ${readyClient.guilds.cache.size}`);
+  log.ready(`${E.cmds}  COMMANDS  ${E.arrow} ${client.commands.size}`);
+  log.ready(`${E.uptime}  UPTIME    ${E.arrow} ${new Date().toUTCString()}`);
+
+  const shoukaku = nodeManager.getShoukaku();
+  log.ready(`${E.lavalink}  NODES     ${E.arrow} ${shoukaku ? shoukaku.nodes.size : 0}`);
+  printLine(E.line, 56, C.green);
 });
 
 (async () => {
@@ -124,21 +180,10 @@ process.on('SIGINT', () => {
 
     log.info(`${E.boot} Logging in to Discord...`);
     await client.login(config.token);
-
-    await sleep(2000);
-
-    printLine(E.line, 56, C.green);
-    log.ready(`${E.online}  ONLINE    ${E.arrow} ${client.user.tag}`);
-    log.ready(`${E.guilds}  GUILDS    ${E.arrow} ${client.guilds.cache.size}`);
-    log.ready(`${E.cmds}  COMMANDS  ${E.arrow} ${client.commands.size}`);
-    log.ready(`${E.uptime}  UPTIME    ${E.arrow} ${new Date().toUTCString()}`);
-
-    const shoukaku = nodeManager.getShoukaku();
-    log.ready(`${E.lavalink}  NODES     ${E.arrow} ${shoukaku ? shoukaku.nodes.size : 0}`);
-    printLine(E.line, 56, C.green);
   } catch (err) {
     log.crash(`Fatal boot error: ${err.message}`);
     log.crash(err.stack || 'No stack trace');
     process.exit(1);
   }
 })();
+
