@@ -2,7 +2,8 @@
 
 const { SlashCommandBuilder, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags } = require('discord.js');
 const { COLORS } = require('../../utils/embedBuilder');
-const prettyMs = require('pretty-ms');
+const _prettyMs = require('pretty-ms');
+const prettyMs = _prettyMs.default || _prettyMs;
 const nodeManager = require('../../lavalink/nodeManager');
 const mongoose = require('mongoose');
 const E = require('../../emoji');
@@ -67,6 +68,10 @@ module.exports = {
       )
     );
 
-    await ctx.reply({ components: [container], flags: MessageFlags.IsComponentsV2, ephemeral: true });
+    const flags = ctx.isInteraction
+      ? MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
+      : MessageFlags.IsComponentsV2;
+
+    await ctx.reply({ components: [container], flags });
   }
 };
