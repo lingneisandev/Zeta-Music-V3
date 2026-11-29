@@ -65,7 +65,7 @@ module.exports = {
         `${E.premium} Premium Activated!\n\n` +
         `**Tier:** ${keyDoc.tier}\n` +
         `**${expiryText}**\n\n` +
-        `Thank you for supporting Mizuki!`
+        `Thank you for supporting Zeta Music!`
       )),
       ephemeral: true
     });
