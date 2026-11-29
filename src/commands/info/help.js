@@ -482,9 +482,11 @@ module.exports = {
 
     const response = await renderHelp(ctx.client, categoryKey, prefix);
 
-    const helpMessage = ctx.isInteraction
-      ? await ctx.interaction.reply({ ...response, fetchReply: true })
-      : await ctx.reply(response);
+    let helpMessage = await ctx.reply(response);
+
+    if (helpMessage && typeof helpMessage.createMessageComponentCollector !== 'function') {
+      helpMessage = await helpMessage.fetch().catch(() => null);
+    }
 
     if (helpMessage) {
       setupCollector(helpMessage, ctx.user.id, ctx.client, prefix);
@@ -493,3 +495,5 @@ module.exports = {
 
   renderHelp,
 };
+        
+
