@@ -8,7 +8,7 @@ const E = require('../../emoji');
 
 const generateKey = () => {
   const segment = () => crypto.randomBytes(2).toString('hex').toUpperCase();
-  return `TITAN-${segment()}-${segment()}-${segment()}`;
+  return `ZETA-${segment()}-${segment()}-${segment()}`;
 };
 
 module.exports = {
