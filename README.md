@@ -12,7 +12,7 @@ Zeta Music is a high-performance, minimalist Discord music bot built with `disco
 - 📺 **Live Progress Tracking**: Player cards update in real-time every 8 seconds to show accurate playback time.
 - 🎨 **Minimalist UI**: Modern, clutter-free interface using Sections, Containers, and Thumbnail accessories.
 - 🚀 **Advanced Functions**: 24/7 Mode, Autoplay, Volume Control (up to 150%), and premium audio filters.
-- 🔌 **Lavalink Logic**: Built-in node management for stable and resilient connections.
+- 🔌 **Lavalink Logic**: Built-in node management for stable and resilient connections and Supported Faillover System.
 - 💎 **Premium System**: Integrated license key and tier system for exclusive features.
 
 ---
@@ -64,8 +64,8 @@ Zeta Music is a high-performance, minimalist Discord music bot built with `disco
 ## 📜 Credits
 
 - **Developer**: Ling Neisan
-- **Shample** : Titanxdevz 
-- **Modifed Indonesian Support**:LingNeisanDev
+- **Shampler Official By** : Botly & Titanxdevz 
+- **Modifed Faillover Lavalink Support**:LingNeisanDev
 - **Library**: [discord.js](https://discord.js.org/)
 - **Wrapper**: [Shoukaku](https://github.com/Deivu/Shoukaku)
 
